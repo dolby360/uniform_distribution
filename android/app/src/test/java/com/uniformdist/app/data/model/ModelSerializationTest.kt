@@ -181,6 +181,47 @@ class ModelSerializationTest {
     }
 
     @Test
+    fun `ItemListEntry deserializes with recent_wears`() {
+        val json = """
+        {
+            "id": "shirt_001",
+            "image_url": "https://example.com/shirt.jpg",
+            "wear_count": 12,
+            "last_worn": "2026-07-10T08:00:00Z",
+            "days_since_worn": 3,
+            "season": "summer",
+            "recent_wears": 4
+        }
+        """.trimIndent()
+
+        val adapter = moshi.adapter(ItemListEntry::class.java)
+        val entry = adapter.fromJson(json)
+
+        assertNotNull(entry)
+        assertEquals(4, entry!!.recent_wears)
+    }
+
+    @Test
+    fun `ItemListEntry without recent_wears defaults to zero`() {
+        // Cached responses from before the ranking feature lack the field.
+        val json = """
+        {
+            "id": "shirt_001",
+            "image_url": "https://example.com/shirt.jpg",
+            "wear_count": 12,
+            "last_worn": null,
+            "days_since_worn": null
+        }
+        """.trimIndent()
+
+        val adapter = moshi.adapter(ItemListEntry::class.java)
+        val entry = adapter.fromJson(json)
+
+        assertNotNull(entry)
+        assertEquals(0, entry!!.recent_wears)
+    }
+
+    @Test
     fun `ProcessOutfitResponse roundtrip serialize-deserialize`() {
         val original = ProcessOutfitResponse(
             success = true,

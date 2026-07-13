@@ -135,8 +135,11 @@ class ItemsListViewModel @Inject constructor(
 
     private fun applyItems(response: ListItemsResponse) {
         _uiState.value = _uiState.value.copy(
-            shirts = response.shirts.sortedBy { it.wear_count },
-            pants = response.pants.sortedBy { it.wear_count },
+            // The backend ranks each list as "what to wear next" (season tier,
+            // then even wear-spreading with a worn-this-week penalty). Render
+            // its order as-is — do not re-sort client-side.
+            shirts = response.shirts,
+            pants = response.pants,
             currentSeason = response.current_season
                 ?.let { Season.fromBackend(it) }
                 ?.takeIf { it != Season.ALL },

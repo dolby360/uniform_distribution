@@ -185,7 +185,10 @@ data class ItemListEntry(
     val wear_count: Int,
     val last_worn: String?,
     val days_since_worn: Int?,
-    val season: String? = null
+    val season: String? = null,
+    // Wears inside the backend's ranking window (last 6 weeks). Defaults so
+    // cached responses from before this field existed still deserialize.
+    val recent_wears: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
