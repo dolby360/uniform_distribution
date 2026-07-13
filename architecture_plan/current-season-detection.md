@@ -92,4 +92,4 @@ Android: ListItemsResponse.current_season
 
 ## Related commit hash(es)
 
-_(fill in after commit)_
+- `18eafae` — Show current season inferred from recent wear history
