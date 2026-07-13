@@ -53,6 +53,10 @@ class OutfitRepository @Inject constructor(
         return api.listItems()
     }
 
+    suspend fun deleteItem(itemId: String): DeleteItemResponse {
+        return api.deleteItem(request = DeleteItemRequest(item_id = itemId))
+    }
+
     suspend fun addNewItem(
         itemType: String,
         croppedImageUrl: String,

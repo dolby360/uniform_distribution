@@ -36,6 +36,8 @@ data class ItemsListUiState(
     val isLogging: Boolean = false,
     val justLoggedMessage: String? = null,
     val syncStatus: SyncStatus = SyncStatus.SYNCING,
+    val pendingDeleteItem: ItemListEntry? = null,
+    val isDeleting: Boolean = false,
 )
 
 @HiltViewModel
@@ -70,7 +72,7 @@ class ItemsListViewModel @Inject constructor(
      * time the checkmark shows. Images are cached by [ItemListEntry.image_hash],
      * so unchanged ones are never re-downloaded.
      */
-    private suspend fun sync() {
+    private suspend fun sync(surfaceErrors: Boolean = true) {
         _uiState.value = _uiState.value.copy(syncStatus = SyncStatus.SYNCING, error = null)
         try {
             val fresh = repository.listItems()
@@ -79,10 +81,13 @@ class ItemsListViewModel @Inject constructor(
             prewarmImages(fresh.shirts + fresh.pants)
             _uiState.value = _uiState.value.copy(syncStatus = SyncStatus.SYNCED)
         } catch (e: Exception) {
+            // The SyncIndicator always reflects FAILED; callers running after a
+            // successful foreground action (e.g. delete) pass surfaceErrors=false
+            // so a transient refresh failure isn't shown as if the action failed.
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 syncStatus = SyncStatus.FAILED,
-                error = e.message,
+                error = if (surfaceErrors) e.message else _uiState.value.error,
             )
         }
     }
@@ -127,6 +132,58 @@ class ItemsListViewModel @Inject constructor(
 
     fun cancelMarkWorn() {
         _uiState.value = _uiState.value.copy(pendingItem = null)
+    }
+
+    /** Long-press entry point: ask the user to confirm deleting [item]. */
+    fun requestDelete(item: ItemListEntry) {
+        _uiState.value = _uiState.value.copy(pendingDeleteItem = item)
+    }
+
+    fun cancelDelete() {
+        if (_uiState.value.isDeleting) return
+        _uiState.value = _uiState.value.copy(pendingDeleteItem = null)
+    }
+
+    /** Delete the item pending confirmation, then refresh the wardrobe. */
+    fun confirmDelete() {
+        val item = _uiState.value.pendingDeleteItem ?: return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isDeleting = true, error = null)
+            try {
+                val response = repository.deleteItem(item.id)
+                if (!response.success) {
+                    _uiState.value = _uiState.value.copy(
+                        isDeleting = false,
+                        pendingDeleteItem = null,
+                        error = "Failed to delete item: ${response.error ?: "unknown error"}",
+                    )
+                    return@launch
+                }
+                // Drop it from the visible lists immediately so the grid updates
+                // even before the background sync returns.
+                val newShirts = _uiState.value.shirts.filterNot { it.id == item.id }
+                val newPants = _uiState.value.pants.filterNot { it.id == item.id }
+                _uiState.value = _uiState.value.copy(
+                    shirts = newShirts,
+                    pants = newPants,
+                    isDeleting = false,
+                    pendingDeleteItem = null,
+                    justLoggedMessage = "Item deleted",
+                )
+                // Persist the trimmed list now so a failed reconcile sync can't
+                // resurrect the deleted item from the disk cache on next launch.
+                wardrobeStore.save(ListItemsResponse(shirts = newShirts, pants = newPants))
+                // Reconcile with the backend; the delete already succeeded, so
+                // a transient refresh failure shouldn't be shown as an error.
+                sync(surfaceErrors = false)
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isDeleting = false,
+                    pendingDeleteItem = null,
+                    error = "Failed to delete item: ${e.message}",
+                )
+            }
+        }
     }
 
     fun dismissJustLoggedMessage() {

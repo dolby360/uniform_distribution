@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -75,6 +76,40 @@ fun ItemsListScreen(
             isLogging = uiState.isLogging,
             onConfirm = { wornAtIso -> viewModel.confirmMarkWorn(wornAtIso) },
             onDismiss = { viewModel.cancelMarkWorn() },
+        )
+    }
+
+    if (uiState.pendingDeleteItem != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelDelete() },
+            title = { Text("Delete item?") },
+            text = {
+                Text("This removes the item, all its photos, and its wear history. This can't be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.confirmDelete() },
+                    enabled = !uiState.isDeleting,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    if (uiState.isDeleting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        Text("Delete")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelDelete() }, enabled = !uiState.isDeleting) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 
@@ -183,6 +218,7 @@ fun ItemsListScreen(
                                             item = item,
                                             imageModel = viewModel.buildImageRequest(item),
                                             onTap = { viewModel.requestMarkWorn(item) },
+                                            onLongPress = { viewModel.requestDelete(item) },
                                             onInfoTap = { onItemDetail(item.id) },
                                         )
                                     }
@@ -333,11 +369,13 @@ private fun SyncIndicator(status: SyncStatus, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ItemCell(
     item: ItemListEntry,
     imageModel: Any,
     onTap: () -> Unit,
+    onLongPress: () -> Unit,
     onInfoTap: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -354,10 +392,11 @@ private fun ItemCell(
             }
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onTap,
+                onLongClick = onLongPress,
             ),
     ) {
         AsyncImage(

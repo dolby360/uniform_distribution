@@ -118,3 +118,55 @@ def delete_item_image(item_id: str, image_index: int) -> dict:
             'item_id': item_id,
             'remaining_images': len(new_image_urls)
         }
+
+
+def delete_item(item_id: str) -> dict:
+    """
+    Delete an entire clothing item: every image, its embeddings, all wear
+    logs, and the Firestore document. Used by the wardrobe list's long-press
+    delete (vs. delete_item_image, which removes a single photo).
+
+    Args:
+        item_id: Firestore document ID
+
+    Returns:
+        Dict with result (item_deleted flag indicates full deletion)
+    """
+    db = firestore.Client(project=os.getenv('GCP_PROJECT_ID'))
+    storage = StorageClient()
+
+    item_ref = db.collection('clothing_items').document(item_id)
+    item_doc = item_ref.get()
+
+    if not item_doc.exists:
+        return {'success': False, 'error': 'Item not found'}
+
+    data = item_doc.to_dict()
+    # Handle legacy items that may have 'image_url' (singular) instead of 'image_urls'
+    image_urls = data.get('image_urls') or ([data['image_url']] if 'image_url' in data else [])
+
+    # Delete the authoritative item document first. The deletes below aren't a
+    # single transaction, so if a later step fails partway the item is already
+    # gone from the user's wardrobe and only invisible orphans (wear_logs /
+    # blobs) could remain — never a half-deleted item that still shows up.
+    item_ref.delete()
+
+    # Delete all wear logs for this item
+    wear_logs = db.collection('wear_logs') \
+        .where('item_id', '==', item_id).stream()
+    for log in wear_logs:
+        log.reference.delete()
+
+    # Best-effort delete of every stored image; a missing blob shouldn't block
+    # tearing down the rest of the item.
+    for gs_url in image_urls:
+        try:
+            storage.delete_image(gs_url)
+        except Exception:
+            pass
+
+    return {
+        'success': True,
+        'item_deleted': True,
+        'item_id': item_id
+    }

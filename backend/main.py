@@ -222,6 +222,39 @@ def delete_item_image_handler(request):
 
 @functions_framework.http
 @require_api_key
+def delete_item_handler(request):
+    """
+    HTTP Cloud Function: Delete an entire clothing item (all images, wear logs).
+
+    POST /delete-item
+    Body: { "item_id": "xxx" }
+    """
+    if request.method == 'OPTIONS':
+        headers = {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST',
+            'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+        }
+        return ('', 204, headers)
+
+    headers = {'Access-Control-Allow-Origin': '*'}
+
+    try:
+        data = request.get_json()
+        if not data or 'item_id' not in data:
+            return jsonify({'success': False, 'error': 'Missing item_id'}), 400, headers
+
+        from functions.item_detail import delete_item
+        result = delete_item(data['item_id'])
+        status = 200 if result['success'] else 404
+        return jsonify(result), status, headers
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500, headers
+
+
+@functions_framework.http
+@require_api_key
 def process_manual_crop_handler(request):
     """
     HTTP Cloud Function: Process manually-cropped outfit images

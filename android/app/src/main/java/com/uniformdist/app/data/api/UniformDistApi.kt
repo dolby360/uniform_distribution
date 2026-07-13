@@ -50,6 +50,12 @@ interface UniformDistApi {
         @Body request: DeleteItemImageRequest
     ): DeleteItemImageResponse
 
+    @POST
+    suspend fun deleteItem(
+        @Url url: String = ApiConfig.DELETE_ITEM_URL,
+        @Body request: DeleteItemRequest
+    ): DeleteItemResponse
+
     @GET
     suspend fun listItems(
         @Url url: String = ApiConfig.LIST_ITEMS_URL

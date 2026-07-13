@@ -133,6 +133,19 @@ data class DeleteItemImageResponse(
     val error: String? = null
 )
 
+@JsonClass(generateAdapter = true)
+data class DeleteItemRequest(
+    val item_id: String
+)
+
+@JsonClass(generateAdapter = true)
+data class DeleteItemResponse(
+    val success: Boolean,
+    val item_deleted: Boolean? = null,
+    val item_id: String? = null,
+    val error: String? = null
+)
+
 // --- List Items ---
 
 @JsonClass(generateAdapter = true)
