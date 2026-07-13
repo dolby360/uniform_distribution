@@ -124,4 +124,4 @@ index and only cascades to a full delete on the last remaining photo.
 
 ## Related commit hash(es)
 
-_(fill in after commit)_
+- `1558338` — Add full item deletion via long-press on wardrobe grid
