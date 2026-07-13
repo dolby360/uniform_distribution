@@ -9,6 +9,7 @@ import coil.request.ImageRequest
 import com.uniformdist.app.data.cache.WardrobeStore
 import com.uniformdist.app.data.model.ItemListEntry
 import com.uniformdist.app.data.model.ListItemsResponse
+import com.uniformdist.app.data.model.Season
 import com.uniformdist.app.data.repository.OutfitRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,6 +30,8 @@ enum class SyncStatus { SYNCING, SYNCED, FAILED }
 data class ItemsListUiState(
     val shirts: List<ItemListEntry> = emptyList(),
     val pants: List<ItemListEntry> = emptyList(),
+    /** Season inferred from the last week's wears; null = undetermined. */
+    val currentSeason: Season? = null,
     val selectedTab: ItemTypeTab = ItemTypeTab.SHIRTS,
     val isLoading: Boolean = true,
     val error: String? = null,
@@ -134,6 +137,9 @@ class ItemsListViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             shirts = response.shirts.sortedBy { it.wear_count },
             pants = response.pants.sortedBy { it.wear_count },
+            currentSeason = response.current_season
+                ?.let { Season.fromBackend(it) }
+                ?.takeIf { it != Season.ALL },
             isLoading = false,
         )
     }

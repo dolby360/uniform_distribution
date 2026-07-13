@@ -2,9 +2,45 @@ import sys
 import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from google.cloud import firestore
 from storage.storage_client import StorageClient
+
+# How far back to look when inferring the current season from wear history.
+SEASON_WINDOW_DAYS = 7
+
+
+def infer_current_season(db, season_by_id: dict, now: datetime) -> str | None:
+    """
+    Infer the current season from the last SEASON_WINDOW_DAYS of wear logs.
+
+    If every season-tagged item worn in the window carries the *same* tag,
+    that tag is the current season. Year-round items ('all') are compatible
+    with any season, so they neither vote nor veto. Mixed tags, or no tagged
+    wears at all, mean we can't tell — return None.
+
+    Args:
+        db: Firestore client
+        season_by_id: item_id -> season for every existing clothing item
+        now: current UTC time
+
+    Returns:
+        'winter' | 'summer' | None
+    """
+    cutoff = now - timedelta(days=SEASON_WINDOW_DAYS)
+    worn_item_ids = {
+        log.to_dict()['item_id']
+        for log in db.collection('wear_logs').where('worn_at', '>=', cutoff).stream()
+    }
+
+    # Seasons of the worn items, skipping deleted items and year-round tags.
+    seasons = {
+        season_by_id[item_id]
+        for item_id in worn_item_ids
+        if season_by_id.get(item_id) not in (None, 'all')
+    }
+
+    return seasons.pop() if len(seasons) == 1 else None
 
 
 def list_items() -> dict:
@@ -17,10 +53,13 @@ def list_items() -> dict:
     Returns:
         {
           "shirts": [{ id, image_url, wear_count, last_worn, days_since_worn, season }, ...],
-          "pants":  [...]
+          "pants":  [...],
+          "current_season": "winter" | "summer" | null
         }
         Each list sorted by last_worn desc (None last) so recently-worn items
         — the most likely candidates for "I wore this today" — surface first.
+        current_season is inferred from the last week's wear logs (see
+        infer_current_season).
     """
     db = firestore.Client(project=os.getenv('GCP_PROJECT_ID'))
     storage = StorageClient()
@@ -40,9 +79,11 @@ def list_items() -> dict:
 
     shirts = []
     pants = []
+    season_by_id = {}
 
     for doc in db.collection('clothing_items').stream():
         data = doc.to_dict()
+        season_by_id[doc.id] = data.get('season', 'all')
         last_worn = data.get('last_worn')
         stored_url = data['image_urls'][0]
         entry = {
@@ -69,4 +110,5 @@ def list_items() -> dict:
     return {
         'shirts': by_recent(shirts),
         'pants': by_recent(pants),
+        'current_season': infer_current_season(db, season_by_id, now),
     }

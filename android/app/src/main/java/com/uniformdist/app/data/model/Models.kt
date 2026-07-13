@@ -191,5 +191,8 @@ data class ItemListEntry(
 @JsonClass(generateAdapter = true)
 data class ListItemsResponse(
     val shirts: List<ItemListEntry>,
-    val pants: List<ItemListEntry>
+    val pants: List<ItemListEntry>,
+    // Season inferred from the last week's wear logs; null when it can't be
+    // determined (mixed or no season-tagged wears).
+    val current_season: String? = null
 )

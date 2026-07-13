@@ -126,10 +126,16 @@ fun ItemsListScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        "My Wardrobe",
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "My Wardrobe",
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        uiState.currentSeason?.let { season ->
+                            Spacer(modifier = Modifier.width(10.dp))
+                            CurrentSeasonBadge(season)
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -241,6 +247,36 @@ fun ItemsListScreen(
             SyncIndicator(
                 status = uiState.syncStatus,
                 modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Small pill showing the season inferred from the last week's wears
+ * (only rendered when every tagged item worn that week agrees on one season).
+ */
+@Composable
+private fun CurrentSeasonBadge(season: Season) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (season == Season.WINTER) Icons.Outlined.AcUnit else Icons.Outlined.WbSunny,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                season.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }
