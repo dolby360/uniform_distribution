@@ -143,4 +143,4 @@ query uses the same automatic single-field index as the old 7-day one).
 
 ## Related commit hash(es)
 
-- `TBD` — filled in after commit
+- `ffadcd8` — Rank wardrobe items as "what to wear next"
