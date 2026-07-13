@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.uniformdist.app.data.api.UniformDistApi
 import com.uniformdist.app.data.model.DeleteItemImageRequest
+import com.uniformdist.app.data.model.Season
+import com.uniformdist.app.data.model.SetItemSeasonRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,8 @@ data class ItemDetailUiState(
     val imageUrls: List<String> = emptyList(),
     val wearCount: Int = 0,
     val lastWorn: String? = null,
+    val season: Season = Season.ALL,
+    val isSavingSeason: Boolean = false,
     val isLoading: Boolean = true,
     val isDeleting: Boolean = false,
     val deletingIndex: Int? = null,
@@ -52,6 +56,7 @@ class ItemDetailViewModel @Inject constructor(
                         imageUrls = response.image_urls ?: emptyList(),
                         wearCount = response.wear_count ?: 0,
                         lastWorn = response.last_worn,
+                        season = Season.fromBackend(response.season),
                         isLoading = false
                     )
                 } else {
@@ -64,6 +69,45 @@ class ItemDetailViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = e.message
+                )
+            }
+        }
+    }
+
+    /**
+     * Tag the item as winter/summer/all-year. Applies the change optimistically
+     * and reverts (with an error) if the backend rejects it.
+     */
+    fun setSeason(season: Season) {
+        val previous = _uiState.value.season
+        if (season == previous || _uiState.value.isSavingSeason) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                season = season,
+                isSavingSeason = true,
+                error = null
+            )
+            try {
+                val response = api.setItemSeason(
+                    request = SetItemSeasonRequest(
+                        item_id = itemId,
+                        season = season.backendValue
+                    )
+                )
+                if (response.success) {
+                    _uiState.value = _uiState.value.copy(isSavingSeason = false)
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        season = previous,
+                        isSavingSeason = false,
+                        error = response.error ?: "Failed to update season"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    season = previous,
+                    isSavingSeason = false,
+                    error = "Failed to update season: ${e.message}"
                 )
             }
         }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,8 +18,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.uniformdist.app.data.model.Season
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,6 +161,14 @@ fun ItemDetailScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    SeasonSelector(
+                        selected = uiState.season,
+                        enabled = !uiState.isSavingSeason,
+                        onSelect = { viewModel.setSeason(it) }
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
                     uiState.imageUrls.forEachIndexed { index, url ->
                         Box(
                             modifier = Modifier
@@ -215,6 +227,48 @@ fun ItemDetailScreen(
             }
         }
     }
+}
+
+/** Winter / summer / all-year tag, so seasonal items can be told apart. */
+@Composable
+private fun SeasonSelector(
+    selected: Season,
+    enabled: Boolean,
+    onSelect: (Season) -> Unit,
+) {
+    Column {
+        Text(
+            "Season",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Season.entries.forEach { season ->
+                FilterChip(
+                    selected = selected == season,
+                    enabled = enabled,
+                    onClick = { onSelect(season) },
+                    label = { Text(season.label) },
+                    leadingIcon = {
+                        seasonIcon(season)?.let { icon ->
+                            Icon(
+                                icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun seasonIcon(season: Season): ImageVector? = when (season) {
+    Season.ALL -> null
+    Season.SUMMER -> Icons.Outlined.WbSunny
+    Season.WINTER -> Icons.Outlined.AcUnit
 }
 
 @Composable

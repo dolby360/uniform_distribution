@@ -5,6 +5,10 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from google.cloud import firestore
 from storage.storage_client import StorageClient
 
+# Season tags a garment can carry; 'all' means year-round (the default for
+# items created before this field existed).
+VALID_SEASONS = ('winter', 'summer', 'all')
+
 
 def get_item_images(item_id: str) -> dict:
     """
@@ -39,8 +43,37 @@ def get_item_images(item_id: str) -> dict:
         'image_urls': signed_urls,
         'image_count': len(signed_urls),
         'wear_count': data.get('wear_count', 0),
-        'last_worn': data['last_worn'].isoformat() if data.get('last_worn') else None
+        'last_worn': data['last_worn'].isoformat() if data.get('last_worn') else None,
+        'season': data.get('season', 'all')
     }
+
+
+def set_item_season(item_id: str, season: str) -> dict:
+    """
+    Set the season tag on a clothing item.
+
+    Args:
+        item_id: Firestore document ID
+        season: One of VALID_SEASONS ('winter', 'summer', 'all')
+
+    Returns:
+        Dict with the updated season
+    """
+    if season not in VALID_SEASONS:
+        return {
+            'success': False,
+            'error': f"Invalid season '{season}' (valid: {', '.join(VALID_SEASONS)})"
+        }
+
+    db = firestore.Client(project=os.getenv('GCP_PROJECT_ID'))
+
+    item_ref = db.collection('clothing_items').document(item_id)
+    if not item_ref.get().exists:
+        return {'success': False, 'error': 'Item not found'}
+
+    item_ref.update({'season': season})
+
+    return {'success': True, 'item_id': item_id, 'season': season}
 
 
 def delete_item_image(item_id: str, image_index: int) -> dict:

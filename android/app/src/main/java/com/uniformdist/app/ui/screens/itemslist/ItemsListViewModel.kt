@@ -66,6 +66,22 @@ class ItemsListViewModel @Inject constructor(
         viewModelScope.launch { sync() }
     }
 
+    private var firstScreenEntry = true
+
+    /**
+     * Called each time the wardrobe screen (re)enters composition. The first
+     * entry is covered by the init-block sync; later entries mean the user came
+     * back from another screen (e.g. item detail, where they may have changed
+     * an item's season or deleted a photo), so refresh quietly to pick that up.
+     */
+    fun onScreenEntered() {
+        if (firstScreenEntry) {
+            firstScreenEntry = false
+            return
+        }
+        viewModelScope.launch { sync(surfaceErrors = false) }
+    }
+
     /**
      * Fetch the latest list, render it, persist it for instant next-launch, and
      * prewarm the image cache so every thumbnail (both tabs) is on disk by the

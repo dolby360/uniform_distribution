@@ -16,7 +16,7 @@ def list_items() -> dict:
 
     Returns:
         {
-          "shirts": [{ id, image_url, wear_count, last_worn, days_since_worn }, ...],
+          "shirts": [{ id, image_url, wear_count, last_worn, days_since_worn, season }, ...],
           "pants":  [...]
         }
         Each list sorted by last_worn desc (None last) so recently-worn items
@@ -52,6 +52,7 @@ def list_items() -> dict:
             'wear_count': data.get('wear_count', 0),
             'last_worn': last_worn.isoformat() if last_worn else None,
             'days_since_worn': (now - last_worn).days if last_worn else None,
+            'season': data.get('season', 'all'),
         }
         if data['type'] == 'shirt':
             shirts.append(entry)

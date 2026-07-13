@@ -115,6 +115,35 @@ data class ItemImagesResponse(
     val image_count: Int? = null,
     val wear_count: Int? = null,
     val last_worn: String? = null,
+    val season: String? = null,
+    val error: String? = null
+)
+
+// --- Item Season ---
+
+/** Season tag a garment can carry; ALL means year-round (the backend default). */
+enum class Season(val backendValue: String, val label: String) {
+    ALL("all", "All year"),
+    SUMMER("summer", "Summer"),
+    WINTER("winter", "Winter");
+
+    companion object {
+        fun fromBackend(value: String?): Season =
+            entries.firstOrNull { it.backendValue == value } ?: ALL
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class SetItemSeasonRequest(
+    val item_id: String,
+    val season: String  // "winter" | "summer" | "all"
+)
+
+@JsonClass(generateAdapter = true)
+data class SetItemSeasonResponse(
+    val success: Boolean,
+    val item_id: String? = null,
+    val season: String? = null,
     val error: String? = null
 )
 
@@ -155,7 +184,8 @@ data class ItemListEntry(
     val image_hash: String? = null,
     val wear_count: Int,
     val last_worn: String?,
-    val days_since_worn: Int?
+    val days_since_worn: Int?,
+    val season: String? = null
 )
 
 @JsonClass(generateAdapter = true)

@@ -24,8 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Checkroom
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.uniformdist.app.data.model.ItemListEntry
+import com.uniformdist.app.data.model.Season
 import com.uniformdist.app.ui.theme.NeverWorn
 import com.uniformdist.app.ui.theme.WornAWhileAgo
 import com.uniformdist.app.ui.theme.WornLongAgo
@@ -55,6 +58,12 @@ fun ItemsListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Refresh quietly when coming back from another screen (item detail may
+    // have changed an item's season or deleted a photo).
+    LaunchedEffect(Unit) {
+        viewModel.onScreenEntered()
+    }
 
     LaunchedEffect(uiState.justLoggedMessage) {
         uiState.justLoggedMessage?.let { msg ->
@@ -455,6 +464,25 @@ private fun ItemCell(
                 tint = Color.White,
                 modifier = Modifier.size(18.dp),
             )
+        }
+        // Season badge: only shown for items explicitly tagged winter or summer.
+        val season = Season.fromBackend(item.season)
+        if (season != Season.ALL) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .size(28.dp)
+                    .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (season == Season.WINTER) Icons.Outlined.AcUnit else Icons.Outlined.WbSunny,
+                    contentDescription = season.label,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }

@@ -60,4 +60,10 @@ interface UniformDistApi {
     suspend fun listItems(
         @Url url: String = ApiConfig.LIST_ITEMS_URL
     ): ListItemsResponse
+
+    @POST
+    suspend fun setItemSeason(
+        @Url url: String = ApiConfig.SET_ITEM_SEASON_URL,
+        @Body request: SetItemSeasonRequest
+    ): SetItemSeasonResponse
 }

@@ -255,6 +255,44 @@ def delete_item_handler(request):
 
 @functions_framework.http
 @require_api_key
+def set_item_season_handler(request):
+    """
+    HTTP Cloud Function: Set the season tag on a clothing item
+
+    POST /set-item-season
+    Body: { "item_id": "xxx", "season": "winter" | "summer" | "all" }
+    """
+    if request.method == 'OPTIONS':
+        headers = {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST',
+            'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+        }
+        return ('', 204, headers)
+
+    headers = {'Access-Control-Allow-Origin': '*'}
+
+    try:
+        data = request.get_json()
+        if not data or 'item_id' not in data or 'season' not in data:
+            return jsonify({'success': False, 'error': 'Missing required fields'}), 400, headers
+
+        from functions.item_detail import set_item_season
+        result = set_item_season(data['item_id'], data['season'])
+        if result['success']:
+            status = 200
+        elif result.get('error') == 'Item not found':
+            status = 404
+        else:
+            status = 400
+        return jsonify(result), status, headers
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500, headers
+
+
+@functions_framework.http
+@require_api_key
 def process_manual_crop_handler(request):
     """
     HTTP Cloud Function: Process manually-cropped outfit images
