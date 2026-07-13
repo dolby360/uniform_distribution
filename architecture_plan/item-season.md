@@ -126,4 +126,4 @@ Response: `{ "success": true, "item_id": "<id>", "season": "<season>" }`
 
 ## Related commit hash(es)
 
-_(fill in after commit)_
+- `13b112d` — Add winter/summer season tagging for wardrobe items
