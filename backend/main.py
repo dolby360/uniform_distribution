@@ -7,52 +7,12 @@ from auth import require_api_key
 
 @functions_framework.http
 @require_api_key
-def process_outfit(request):
-    """
-    HTTP Cloud Function: Process outfit photo
-
-    POST /process-outfit
-    Body: { "image": "base64_encoded_image" }
-    """
-    # CORS headers
-    if request.method == 'OPTIONS':
-        headers = {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'POST',
-            'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
-        }
-        return ('', 204, headers)
-
-    headers = {'Access-Control-Allow-Origin': '*'}
-
-    try:
-        request_json = request.get_json()
-        if not request_json or 'image' not in request_json:
-            return jsonify({'success': False, 'error': 'Missing image data'}), 400, headers
-
-        image_base64 = request_json['image']
-        image_bytes = base64.b64decode(image_base64)
-
-        from functions.process_outfit import process_outfit_image
-        result = process_outfit_image(image_bytes)
-
-        return jsonify(result), 200, headers
-
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500, headers
-
-
-@functions_framework.http
-@require_api_key
 def confirm_match_handler(request):
     """
-    HTTP Cloud Function: Confirm match and log wear event
+    HTTP Cloud Function: Log a wear for a wardrobe item
 
     POST /confirm-match
-    Body: { "item_id": "abc123", "item_type": "shirt", "original_photo_url": "gs://..." }
+    Body: { "item_id": "abc123", "item_type": "shirt", "worn_at": "<ISO-8601, optional>" }
     """
     if request.method == 'OPTIONS':
         headers = {
@@ -67,7 +27,7 @@ def confirm_match_handler(request):
     try:
         data = request.get_json()
 
-        if not data or 'item_id' not in data or 'item_type' not in data or 'original_photo_url' not in data:
+        if not data or 'item_id' not in data or 'item_type' not in data:
             return jsonify({'success': False, 'error': 'Missing required fields'}), 400, headers
 
         worn_at_raw = data.get('worn_at')
@@ -77,10 +37,6 @@ def confirm_match_handler(request):
         result = confirm_match(
             data['item_id'],
             data['item_type'],
-            data['original_photo_url'],
-            data.get('similarity_score'),
-            data.get('embedding'),
-            data.get('cropped_url'),
             worn_at=worn_at,
         )
         return jsonify(result), 200, headers
@@ -93,10 +49,10 @@ def confirm_match_handler(request):
 @require_api_key
 def add_new_item_handler(request):
     """
-    HTTP Cloud Function: Add new clothing item
+    HTTP Cloud Function: Add new clothing item from a photo
 
     POST /add-new-item
-    Body: { "item_type": "pants", "cropped_image_url": "gs://...", "embedding": [...], "original_photo_url": "gs://...", "log_wear": true }
+    Body: { "item_type": "shirt" | "pants", "image": "base64_encoded_jpeg" }
     """
     if request.method == 'OPTIONS':
         headers = {
@@ -111,19 +67,13 @@ def add_new_item_handler(request):
     try:
         data = request.get_json()
 
-        required_fields = ['item_type', 'cropped_image_url', 'embedding', 'original_photo_url']
-        if not data or not all(field in data for field in required_fields):
+        if not data or not data.get('item_type') or not data.get('image'):
             return jsonify({'success': False, 'error': 'Missing required fields'}), 400, headers
 
         from functions.add_new_item import add_new_item
-        result = add_new_item(
-            data['item_type'],
-            data['cropped_image_url'],
-            data['embedding'],
-            data['original_photo_url'],
-            data.get('log_wear', False)
-        )
-        return jsonify(result), 200, headers
+        result = add_new_item(data['item_type'], base64.b64decode(data['image']))
+        status = 200 if result['success'] else 400
+        return jsonify(result), status, headers
 
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500, headers
@@ -289,53 +239,6 @@ def set_item_season_handler(request):
 
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500, headers
-
-
-@functions_framework.http
-@require_api_key
-def process_manual_crop_handler(request):
-    """
-    HTTP Cloud Function: Process manually-cropped outfit images
-
-    POST /process-manual-crop
-    Body: {
-        "original_image": "base64...",
-        "shirt_image": "base64..." (optional),
-        "pants_image": "base64..." (optional)
-    }
-    """
-    if request.method == 'OPTIONS':
-        headers = {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'POST',
-            'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
-        }
-        return ('', 204, headers)
-
-    headers = {'Access-Control-Allow-Origin': '*'}
-
-    try:
-        data = request.get_json()
-        if not data or 'original_image' not in data:
-            return jsonify({'success': False, 'error': 'Missing original_image'}), 400, headers
-
-        if not data.get('shirt_image') and not data.get('pants_image'):
-            return jsonify({'success': False, 'error': 'At least one crop (shirt_image or pants_image) is required'}), 400, headers
-
-        original_bytes = base64.b64decode(data['original_image'])
-        shirt_bytes = base64.b64decode(data['shirt_image']) if data.get('shirt_image') else None
-        pants_bytes = base64.b64decode(data['pants_image']) if data.get('pants_image') else None
-
-        from functions.process_manual_crop import process_manual_crop
-        result = process_manual_crop(original_bytes, shirt_bytes, pants_bytes)
-
-        return jsonify(result), 200, headers
-
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500, headers
 
 
 @functions_framework.http

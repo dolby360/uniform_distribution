@@ -27,7 +27,8 @@ Each significant feature added after initial implementation gets its own `.md` f
 
 | File | Feature |
 |------|---------|
-| multi-sample-embedding.md | Multi-sample embedding support for improved garment matching |
+| multi-sample-embedding.md | Multi-sample embedding support for improved garment matching (removed) |
+| remove-outfit-matching.md | Removal of outfit matching; new clothes are added one photo at a time |
 
 ### Other
 

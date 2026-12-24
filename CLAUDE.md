@@ -2,11 +2,11 @@
 
 ## Project Overview
 
-Uniform Distribution is a clothing tracking app. Users photograph their outfits; the system detects individual garments (shirts, pants) via Gemini Vision, generates visual embeddings, matches against known items in Firestore, and tracks wear statistics.
+Uniform Distribution is a clothing tracking app. Users add each shirt or pair of pants once with a photo, then tap what they're wearing in the wardrobe grid; the app logs wears in Firestore and ranks items by what to wear next.
 
 ## Tech Stack
 
-- **Backend**: Python, Cloud Run (Google Cloud), Firestore, Cloud Storage, Gemini API, Vertex AI embeddings (1408-dim vectors)
+- **Backend**: Python, Cloud Run (Google Cloud), Firestore, Cloud Storage
 - **Android**: Kotlin, Jetpack Compose, Hilt, Retrofit, Coil
 - **Infra**: Terraform for GCP resources
 

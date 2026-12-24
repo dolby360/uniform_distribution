@@ -14,26 +14,6 @@ class StorageClient:
         self.bucket = self.client.bucket(self.bucket_name)
         self._signing_credentials = None
 
-    def upload_original_photo(self, image_bytes: bytes, user_id: str = 'default') -> str:
-        """
-        Upload full outfit photo.
-
-        Args:
-            image_bytes: Image data as bytes
-            user_id: User identifier (default: 'default')
-
-        Returns:
-            gs:// URL to uploaded image
-        """
-        from datetime import datetime
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        blob_name = f"original-photos/{timestamp}_{user_id}_full.jpg"
-
-        blob = self.bucket.blob(blob_name)
-        blob.upload_from_string(image_bytes, content_type='image/jpeg')
-
-        return f"gs://{self.bucket_name}/{blob_name}"
-
     def upload_cropped_item(self, image_bytes: bytes, item_type: str,
                            item_id: str) -> str:
         """

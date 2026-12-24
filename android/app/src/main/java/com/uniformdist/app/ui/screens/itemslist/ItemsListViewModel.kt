@@ -228,7 +228,6 @@ class ItemsListViewModel @Inject constructor(
                 val response = repository.confirmMatch(
                     itemId = item.id,
                     itemType = itemType,
-                    originalPhotoUrl = "",
                     wornAt = wornAtIso,
                 )
                 _uiState.value = _uiState.value.copy(

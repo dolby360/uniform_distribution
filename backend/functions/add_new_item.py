@@ -2,53 +2,46 @@ import sys
 import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
+import uuid
 from google.cloud import firestore
+from storage.storage_client import StorageClient
+
+VALID_ITEM_TYPES = ('shirt', 'pants')
 
 
-def add_new_item(item_type: str, cropped_image_url: str,
-                 embedding: list, original_photo_url: str,
-                 log_wear: bool = False) -> dict:
+def add_new_item(item_type: str, image_bytes: bytes) -> dict:
     """
-    Add new clothing item to database.
+    Add a new clothing item from a photo of that single garment.
+
+    The item starts unworn; wears are logged from the wardrobe list.
 
     Args:
         item_type: 'shirt' or 'pants'
-        cropped_image_url: gs:// URL to cropped image
-        embedding: 1408-dimensional embedding vector
-        original_photo_url: gs:// URL to original photo
-        log_wear: Whether to log wear event
+        image_bytes: JPEG photo of the garment
 
     Returns:
         Dict with new item ID
     """
-    db = firestore.Client(project=os.getenv('GCP_PROJECT_ID'))
-
-    # Create new item
-    item_data = {
-        'type': item_type,
-        'image_urls': [cropped_image_url],
-        'embeddings': {'0': embedding},
-        'created_at': firestore.SERVER_TIMESTAMP,
-        'last_worn': firestore.SERVER_TIMESTAMP if log_wear else None,
-        'wear_count': 1 if log_wear else 0
-    }
-
-    # Add to Firestore
-    doc_ref = db.collection('clothing_items').add(item_data)
-    item_id = doc_ref[1].id
-
-    # Log wear if requested
-    if log_wear:
-        wear_log_data = {
-            'item_id': item_id,
-            'item_type': item_type,
-            'worn_at': firestore.SERVER_TIMESTAMP,
-            'confidence_score': 1.0,
-            'original_image_url': original_photo_url
+    if item_type not in VALID_ITEM_TYPES:
+        return {
+            'success': False,
+            'error': f"Invalid item_type '{item_type}' (valid: {', '.join(VALID_ITEM_TYPES)})"
         }
-        db.collection('wear_logs').add(wear_log_data)
+
+    db = firestore.Client(project=os.getenv('GCP_PROJECT_ID'))
+    image_url = StorageClient().upload_cropped_item(
+        image_bytes, item_type, str(uuid.uuid4())
+    )
+
+    _, doc_ref = db.collection('clothing_items').add({
+        'type': item_type,
+        'image_urls': [image_url],
+        'created_at': firestore.SERVER_TIMESTAMP,
+        'last_worn': None,
+        'wear_count': 0
+    })
 
     return {
         'success': True,
-        'item_id': item_id
+        'item_id': doc_ref.id
     }

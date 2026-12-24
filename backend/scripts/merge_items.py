@@ -20,8 +20,6 @@ from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
-MAX_SAMPLES = 10
-
 
 def _db() -> firestore.Client:
     return firestore.Client(project=os.getenv('GCP_PROJECT_ID'))
@@ -57,7 +55,7 @@ def list_items(item_type: str = None) -> None:
 def merge_items(keep_id: str, drop_id: str) -> None:
     """
     Fold drop_id into keep_id:
-      - append drop's image_urls + embeddings to keep (cap at MAX_SAMPLES)
+      - append drop's image_urls to keep
       - sum wear_count
       - take the max last_worn
       - reassign every wear_log.item_id from drop_id to keep_id
@@ -91,28 +89,8 @@ def merge_items(keep_id: str, drop_id: str) -> None:
 
     keep_urls = list(keep_data.get('image_urls', []))
     drop_urls = list(drop_data.get('image_urls', []))
-    keep_embeddings = dict(keep_data.get('embeddings', {}))
-    drop_embeddings = dict(drop_data.get('embeddings', {}))
-
-    capacity = MAX_SAMPLES - len(keep_urls)
-    if capacity <= 0:
-        print(f"  WARN: keep already has {len(keep_urls)} samples (cap {MAX_SAMPLES}); will not append more.")
-        new_urls = keep_urls
-        new_embeddings = keep_embeddings
-    else:
-        # Iterate drop's embeddings in their original index order to keep alignment with image_urls.
-        sorted_drop_keys = sorted(drop_embeddings.keys(), key=lambda k: int(k))
-        appended = 0
-        new_urls = list(keep_urls)
-        new_embeddings = dict(keep_embeddings)
-        for k in sorted_drop_keys:
-            if appended >= capacity or appended >= len(drop_urls):
-                break
-            next_idx = len(new_urls)
-            new_urls.append(drop_urls[appended])
-            new_embeddings[str(next_idx)] = drop_embeddings[k]
-            appended += 1
-        print(f"  appended {appended}/{len(drop_urls)} sample(s) from drop into keep")
+    new_urls = keep_urls + drop_urls
+    print(f"  appended {len(drop_urls)} image(s) from drop into keep")
 
     new_wear_count = keep_data.get('wear_count', 0) + drop_data.get('wear_count', 0)
     keep_last = keep_data.get('last_worn')
@@ -142,7 +120,6 @@ def merge_items(keep_id: str, drop_id: str) -> None:
     final = db.batch()
     final.update(keep_ref, {
         'image_urls': new_urls,
-        'embeddings': new_embeddings,
         'wear_count': new_wear_count,
         'last_worn': new_last_worn,
     })

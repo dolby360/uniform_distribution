@@ -17,8 +17,7 @@ def test_firestore():
     # Test: Create a clothing item
     test_item = ClothingItem(
         type='shirt',
-        image_url='gs://test-bucket/test.jpg',
-        embedding=[0.1] * 1408,
+        image_urls=['gs://test-bucket/test.jpg'],
         wear_count=0
     )
     test_item.validate()
@@ -35,8 +34,7 @@ def test_firestore():
     # Test: Create wear log
     test_log = WearLog(
         item_id=item_id,
-        item_type='shirt',
-        confidence_score=0.95
+        item_type='shirt'
     )
     test_log.validate()
 

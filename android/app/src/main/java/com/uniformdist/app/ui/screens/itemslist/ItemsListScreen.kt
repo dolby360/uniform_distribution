@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ItemsListScreen(
-    onAddClothes: () -> Unit,
+    onAddItem: (itemType: String) -> Unit,
     onItemDetail: (String) -> Unit,
     viewModel: ItemsListViewModel = hiltViewModel(),
 ) {
@@ -145,13 +145,13 @@ fun ItemsListScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onAddClothes,
+                onClick = { onAddItem(uiState.selectedTab.backendValue) },
                 containerColor = MaterialTheme.colorScheme.tertiary,
                 contentColor = MaterialTheme.colorScheme.onTertiary,
             ) {
                 Icon(Icons.Default.AddAPhoto, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Add outfit", style = MaterialTheme.typography.labelLarge)
+                Text("Add ${uiState.selectedTab.backendValue}", style = MaterialTheme.typography.labelLarge)
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },

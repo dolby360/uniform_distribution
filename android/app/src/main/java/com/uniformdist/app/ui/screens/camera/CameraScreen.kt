@@ -33,33 +33,30 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.google.accompanist.permissions.shouldShowRationale
-import com.uniformdist.app.ui.components.LoadingOverlay
 import java.io.File
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun CameraScreen(
+    itemType: String,
     onNavigateBack: () -> Unit,
-    onPhotoProcessed: (String) -> Unit,
-    onManualCrop: (String) -> Unit,
-    viewModel: CameraViewModel = hiltViewModel()
+    onPhotoReady: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
 
     val cameraPermissionState = rememberPermissionState(android.Manifest.permission.CAMERA)
 
-    // State for the crop choice dialog
-    var capturedImageBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var showCropChoiceDialog by remember { mutableStateOf(false) }
+    // Hand the photo to the crop screen as a cache file (too big for a nav argument).
+    val openCrop: (ByteArray) -> Unit = { bytes ->
+        val tempFile = File(context.cacheDir, "new_item_${System.currentTimeMillis()}.jpg")
+        tempFile.writeBytes(bytes)
+        onPhotoReady(java.net.URLEncoder.encode(tempFile.absolutePath, "UTF-8"))
+    }
 
-    // Gallery picker — lives here so the result callback directly
-    // updates the dialog state (avoids lifecycle issues when returning from picker)
     val galleryPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -67,29 +64,13 @@ fun CameraScreen(
             val bytes = context.contentResolver.openInputStream(it)?.use { stream ->
                 stream.readBytes()
             }
-            if (bytes != null) {
-                capturedImageBytes = bytes
-                showCropChoiceDialog = true
-            }
+            if (bytes != null) openCrop(bytes)
         }
     }
 
     LaunchedEffect(Unit) {
         if (!cameraPermissionState.status.isGranted) {
             cameraPermissionState.launchPermissionRequest()
-        }
-    }
-
-    // Navigate when result is ready
-    LaunchedEffect(uiState.result) {
-        uiState.result?.let { response ->
-            val moshi = com.squareup.moshi.Moshi.Builder()
-                .addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
-                .build()
-            val adapter = moshi.adapter(com.uniformdist.app.data.model.ProcessOutfitResponse::class.java)
-            val json = java.net.URLEncoder.encode(adapter.toJson(response), "UTF-8")
-            viewModel.clearResult()
-            onPhotoProcessed(json)
         }
     }
 
@@ -100,16 +81,13 @@ fun CameraScreen(
     ) {
         if (cameraPermissionState.status.isGranted) {
             CameraPreviewContent(
-                onPhotoTaken = { imageBytes ->
-                    capturedImageBytes = imageBytes
-                    showCropChoiceDialog = true
-                },
+                itemType = itemType,
+                onPhotoTaken = openCrop,
                 onPickFromGallery = {
                     galleryPickerLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 },
-                enabled = !uiState.isProcessing,
                 onNavigateBack = onNavigateBack
             )
         } else {
@@ -126,7 +104,7 @@ fun CameraScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        "Camera permission is required to take outfit photos.",
+                        "Camera permission is required to photograph your clothes.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -159,68 +137,14 @@ fun CameraScreen(
                 }
             }
         }
-
-        // Loading overlay
-        if (uiState.isProcessing) {
-            LoadingOverlay(message = "Analyzing outfit...")
-        }
-
-        // Crop choice dialog
-        if (showCropChoiceDialog) {
-            AlertDialog(
-                onDismissRequest = {
-                    showCropChoiceDialog = false
-                    capturedImageBytes = null
-                },
-                title = { Text("Detect Clothing Items") },
-                text = { Text("How would you like to identify the shirt and pants?") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showCropChoiceDialog = false
-                        capturedImageBytes?.let { viewModel.processOutfit(it) }
-                        capturedImageBytes = null
-                    }) {
-                        Text("AI Auto-Detect")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        showCropChoiceDialog = false
-                        capturedImageBytes?.let { bytes ->
-                            val tempFile = File(context.cacheDir, "manual_crop_${System.currentTimeMillis()}.jpg")
-                            tempFile.writeBytes(bytes)
-                            val encodedPath = java.net.URLEncoder.encode(tempFile.absolutePath, "UTF-8")
-                            onManualCrop(encodedPath)
-                        }
-                        capturedImageBytes = null
-                    }) {
-                        Text("Crop Manually")
-                    }
-                }
-            )
-        }
-
-        // Error
-        uiState.error?.let { error ->
-            AlertDialog(
-                onDismissRequest = { viewModel.clearResult() },
-                title = { Text("Error") },
-                text = { Text(error) },
-                confirmButton = {
-                    TextButton(onClick = { viewModel.clearResult() }) {
-                        Text("OK")
-                    }
-                }
-            )
-        }
     }
 }
 
 @Composable
 private fun CameraPreviewContent(
+    itemType: String,
     onPhotoTaken: (ByteArray) -> Unit,
     onPickFromGallery: () -> Unit,
-    enabled: Boolean,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -260,13 +184,13 @@ private fun CameraPreviewContent(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Top overlay: back button
+        // Top overlay: back button and what to photograph
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Start
+            verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
                 onClick = onNavigateBack,
@@ -282,6 +206,12 @@ private fun CameraPreviewContent(
                     modifier = Modifier.size(22.dp)
                 )
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                "Take a photo of the $itemType",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White
+            )
         }
 
         // Bottom controls
@@ -297,7 +227,6 @@ private fun CameraPreviewContent(
             // Gallery picker (left)
             IconButton(
                 onClick = onPickFromGallery,
-                enabled = enabled,
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
@@ -318,12 +247,11 @@ private fun CameraPreviewContent(
                     .clip(CircleShape)
                     .border(4.dp, Color.White, CircleShape)
                     .clickable(
-                        enabled = enabled,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {
                         val capture = imageCapture ?: return@clickable
-                        val tempFile = File.createTempFile("outfit_", ".jpg", context.cacheDir)
+                        val tempFile = File.createTempFile("capture_", ".jpg", context.cacheDir)
                         val outputOptions =
                             ImageCapture.OutputFileOptions.Builder(tempFile).build()
                         capture.takePicture(

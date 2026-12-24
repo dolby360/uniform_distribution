@@ -3,15 +3,14 @@
 # Deploy Cloud Functions
 # Usage:
 #   bash scripts/deploy.sh                            # deploy all functions
-#   bash scripts/deploy.sh process-outfit             # deploy one function
+#   bash scripts/deploy.sh add-new-item               # deploy one function
 #   bash scripts/deploy.sh statistics confirm-match   # deploy specific functions
 #   bash scripts/deploy.sh 5+                         # deploy from #5 to end
 #
 # Functions (by number):
-#   1: process-outfit    2: confirm-match      3: add-new-item
-#   4: statistics        5: get-item-images    6: delete-item-image
-#   7: process-manual-crop                     8: list-items
-#   9: delete-item      10: set-item-season
+#   1: confirm-match     2: add-new-item       3: statistics
+#   4: get-item-images   5: delete-item-image  6: list-items
+#   7: delete-item       8: set-item-season
 
 set -e
 
@@ -31,7 +30,7 @@ else
 fi
 
 # Verify required variables
-for var in GCP_PROJECT_ID GEMINI_API_KEY STORAGE_BUCKET GCP_REGION API_KEY; do
+for var in GCP_PROJECT_ID STORAGE_BUCKET API_KEY; do
   if [ -z "${!var}" ]; then
     echo "ERROR: $var is not set in .env"
     exit 1
@@ -63,7 +62,7 @@ should_deploy() {
   return 1
 }
 
-ALL_FUNCTIONS=(process-outfit confirm-match add-new-item statistics get-item-images delete-item-image process-manual-crop list-items delete-item set-item-season)
+ALL_FUNCTIONS=(confirm-match add-new-item statistics get-item-images delete-item-image list-items delete-item set-item-season)
 
 # Collect target functions from arguments, expanding N+ ranges
 TARGETS=()
@@ -107,20 +106,6 @@ else
   echo "Deploying $TOTAL function(s): ${TARGETS[*]}"
 fi
 
-should_deploy process-outfit && deploy process-outfit \
-  --gen2 \
-  --runtime=python311 \
-  --region=us-central1 \
-  --source="$BACKEND_DIR" \
-  --entry-point=process_outfit \
-  --trigger-http \
-  --allow-unauthenticated \
-  --timeout=60s \
-  --memory=1GB \
-  --max-instances=1 \
-  --concurrency=1 \
-  --set-env-vars GCP_PROJECT_ID=$GCP_PROJECT_ID,GEMINI_API_KEY=$GEMINI_API_KEY,STORAGE_BUCKET=$STORAGE_BUCKET,GCP_REGION=$GCP_REGION,API_KEY=$API_KEY
-
 should_deploy confirm-match && deploy confirm-match \
   --gen2 \
   --runtime=python311 \
@@ -143,11 +128,11 @@ should_deploy add-new-item && deploy add-new-item \
   --entry-point=add_new_item_handler \
   --trigger-http \
   --allow-unauthenticated \
-  --timeout=10s \
-  --memory=256MB \
+  --timeout=30s \
+  --memory=512MB \
   --max-instances=1 \
   --concurrency=1 \
-  --set-env-vars GCP_PROJECT_ID=$GCP_PROJECT_ID,API_KEY=$API_KEY
+  --set-env-vars GCP_PROJECT_ID=$GCP_PROJECT_ID,STORAGE_BUCKET=$STORAGE_BUCKET,API_KEY=$API_KEY
 
 should_deploy statistics && deploy statistics \
   --gen2 \
@@ -190,20 +175,6 @@ should_deploy delete-item-image && deploy delete-item-image \
   --max-instances=1 \
   --concurrency=1 \
   --set-env-vars GCP_PROJECT_ID=$GCP_PROJECT_ID,STORAGE_BUCKET=$STORAGE_BUCKET,API_KEY=$API_KEY
-
-should_deploy process-manual-crop && deploy process-manual-crop \
-  --gen2 \
-  --runtime=python311 \
-  --region=us-central1 \
-  --source="$BACKEND_DIR" \
-  --entry-point=process_manual_crop_handler \
-  --trigger-http \
-  --allow-unauthenticated \
-  --timeout=60s \
-  --memory=1GB \
-  --max-instances=1 \
-  --concurrency=1 \
-  --set-env-vars GCP_PROJECT_ID=$GCP_PROJECT_ID,GEMINI_API_KEY=$GEMINI_API_KEY,STORAGE_BUCKET=$STORAGE_BUCKET,GCP_REGION=$GCP_REGION,API_KEY=$API_KEY
 
 should_deploy list-items && deploy list-items \
   --gen2 \

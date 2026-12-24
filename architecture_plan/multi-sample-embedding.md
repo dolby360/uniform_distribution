@@ -1,5 +1,7 @@
 # Feature: Multi-Sample Embedding Support
 
+> **Removed.** See [remove-outfit-matching.md](remove-outfit-matching.md).
+
 ## Summary
 
 When a user confirms a garment match, the system appends the new photo's embedding and cropped image to the existing garment's reference data. This enriches the garment with multiple visual samples, improving future matching accuracy across different angles, lighting conditions, and contexts.

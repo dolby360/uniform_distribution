@@ -100,7 +100,6 @@ def delete_item_image(item_id: str, image_index: int) -> dict:
     data = item_doc.to_dict()
     # Handle legacy items that may have 'image_url' (singular) instead of 'image_urls'
     image_urls = data.get('image_urls') or ([data['image_url']] if 'image_url' in data else [])
-    embeddings = data.get('embeddings', {})
 
     if image_index < 0 or image_index >= len(image_urls):
         return {'success': False, 'error': 'Invalid image index'}
@@ -126,24 +125,12 @@ def delete_item_image(item_id: str, image_index: int) -> dict:
             'item_id': item_id
         }
     else:
-        # Partial delete — remove image and re-index embeddings
+        # Partial delete — remove just this image
         storage.delete_image(gs_url_to_delete)
 
         new_image_urls = image_urls[:image_index] + image_urls[image_index + 1:]
 
-        # Rebuild embeddings with sequential keys
-        new_embeddings = {}
-        new_key = 0
-        for old_key in range(len(image_urls)):
-            if old_key == image_index:
-                continue
-            new_embeddings[str(new_key)] = embeddings[str(old_key)]
-            new_key += 1
-
-        item_ref.update({
-            'image_urls': new_image_urls,
-            'embeddings': new_embeddings
-        })
+        item_ref.update({'image_urls': new_image_urls})
 
         return {
             'success': True,
@@ -155,9 +142,9 @@ def delete_item_image(item_id: str, image_index: int) -> dict:
 
 def delete_item(item_id: str) -> dict:
     """
-    Delete an entire clothing item: every image, its embeddings, all wear
-    logs, and the Firestore document. Used by the wardrobe list's long-press
-    delete (vs. delete_item_image, which removes a single photo).
+    Delete an entire clothing item: every image, all wear logs, and the
+    Firestore document. Used by the wardrobe list's long-press delete (vs.
+    delete_item_image, which removes a single photo).
 
     Args:
         item_id: Firestore document ID

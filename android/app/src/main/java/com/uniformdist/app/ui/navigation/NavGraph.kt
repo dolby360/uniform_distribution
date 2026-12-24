@@ -7,8 +7,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.uniformdist.app.ui.screens.camera.CameraScreen
-import com.uniformdist.app.ui.screens.confirmation.MatchConfirmationScreen
-import com.uniformdist.app.ui.screens.crop.ManualCropScreen
+import com.uniformdist.app.ui.screens.crop.CropScreen
 import com.uniformdist.app.ui.screens.itemdetail.ItemDetailScreen
 import com.uniformdist.app.ui.screens.itemslist.ItemsListScreen
 
@@ -17,45 +16,41 @@ fun NavGraph(navController: NavHostController) {
     NavHost(navController = navController, startDestination = Screen.ItemsList.route) {
         composable(Screen.ItemsList.route) {
             ItemsListScreen(
-                onAddClothes = { navController.navigate(Screen.Camera.route) },
+                onAddItem = { itemType ->
+                    navController.navigate(Screen.Camera.createRoute(itemType))
+                },
                 onItemDetail = { itemId ->
                     navController.navigate(Screen.ItemDetail.createRoute(itemId))
                 }
             )
         }
-        composable(Screen.Camera.route) {
+        composable(
+            route = Screen.Camera.route,
+            arguments = listOf(navArgument("itemType") { type = NavType.StringType })
+        ) {
+            val itemType = it.arguments?.getString("itemType") ?: ""
             CameraScreen(
+                itemType = itemType,
                 onNavigateBack = { navController.popBackStack() },
-                onPhotoProcessed = { resultJson ->
-                    navController.navigate(Screen.MatchConfirmation.createRoute(resultJson))
-                },
-                onManualCrop = { imageUri ->
-                    navController.navigate(Screen.ManualCrop.createRoute(imageUri))
+                onPhotoReady = { imageUri ->
+                    navController.navigate(Screen.Crop.createRoute(itemType, imageUri))
                 }
             )
         }
         composable(
-            route = Screen.ManualCrop.route,
-            arguments = listOf(navArgument("imageUri") { type = NavType.StringType })
+            route = Screen.Crop.route,
+            arguments = listOf(
+                navArgument("itemType") { type = NavType.StringType },
+                navArgument("imageUri") { type = NavType.StringType }
+            )
         ) {
-            ManualCropScreen(
+            CropScreen(
+                itemType = it.arguments?.getString("itemType") ?: "",
                 imageUri = it.arguments?.getString("imageUri") ?: "",
-                onCropComplete = { resultJson ->
-                    navController.navigate(Screen.MatchConfirmation.createRoute(resultJson)) {
-                        popUpTo(Screen.Camera.route) { inclusive = true }
-                    }
+                onSaved = {
+                    navController.popBackStack(Screen.ItemsList.route, inclusive = false)
                 },
                 onNavigateBack = { navController.popBackStack() }
-            )
-        }
-        composable(
-            route = Screen.MatchConfirmation.route,
-            arguments = listOf(navArgument("resultJson") { type = NavType.StringType })
-        ) {
-            MatchConfirmationScreen(
-                onDone = {
-                    navController.popBackStack(Screen.ItemsList.route, inclusive = false)
-                }
             )
         }
         composable(

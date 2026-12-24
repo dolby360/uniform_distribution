@@ -24,42 +24,6 @@ class OutfitRepositoryTest {
     }
 
     @Test
-    fun `processOutfit returns successful response with match`() = runTest {
-        val expectedResponse = ProcessOutfitResponse(
-            success = true,
-            original_photo_url = "gs://bucket/photo.jpg",
-            shirt = ItemMatchResult(
-                matched = true,
-                item_id = "shirt_001",
-                similarity = 0.92,
-                image_url = "https://example.com/shirt.jpg"
-            )
-        )
-
-        whenever(api.processOutfit(any(), any())).thenReturn(expectedResponse)
-
-        val result = repository.processOutfit("base64ImageData")
-
-        assertTrue(result.success)
-        assertNotNull(result.shirt)
-        assertTrue(result.shirt!!.matched)
-        assertEquals("shirt_001", result.shirt!!.item_id)
-    }
-
-    @Test
-    fun `processOutfit sends correct request body`() = runTest {
-        whenever(api.processOutfit(any(), any())).thenReturn(
-            ProcessOutfitResponse(success = true)
-        )
-
-        repository.processOutfit("testBase64Data")
-
-        val requestCaptor = argumentCaptor<ProcessOutfitRequest>()
-        verify(api).processOutfit(any(), requestCaptor.capture())
-        assertEquals("testBase64Data", requestCaptor.firstValue.image)
-    }
-
-    @Test
     fun `confirmMatch returns updated wear count`() = runTest {
         val expectedResponse = ConfirmMatchResponse(
             success = true,
@@ -72,9 +36,7 @@ class OutfitRepositoryTest {
 
         val result = repository.confirmMatch(
             itemId = "abc123",
-            itemType = "shirt",
-            originalPhotoUrl = "gs://bucket/photo.jpg",
-            similarityScore = 0.92
+            itemType = "shirt"
         )
 
         assertTrue(result.success)
@@ -82,29 +44,23 @@ class OutfitRepositoryTest {
     }
 
     @Test
-    fun `addNewItem returns new item id`() = runTest {
-        val expectedResponse = AddNewItemResponse(
-            success = true,
-            item_id = "new_item_456"
+    fun `addNewItem sends type and photo and returns new item id`() = runTest {
+        whenever(api.addNewItem(any(), any())).thenReturn(
+            AddNewItemResponse(success = true, item_id = "new_item_456")
         )
 
-        whenever(api.addNewItem(any(), any())).thenReturn(expectedResponse)
-
-        val result = repository.addNewItem(
-            itemType = "pants",
-            croppedImageUrl = "gs://bucket/cropped.jpg",
-            embedding = listOf(0.1, 0.2, 0.3),
-            originalPhotoUrl = "gs://bucket/photo.jpg",
-            logWear = true
-        )
+        val result = repository.addNewItem(itemType = "pants", imageBase64 = "base64Photo")
 
         assertTrue(result.success)
         assertEquals("new_item_456", result.item_id)
+        val requestCaptor = argumentCaptor<AddNewItemRequest>()
+        verify(api).addNewItem(any(), requestCaptor.capture())
+        assertEquals(AddNewItemRequest("pants", "base64Photo"), requestCaptor.firstValue)
     }
 
     @Test(expected = Exception::class)
-    fun `processOutfit throws on api error`() = runTest {
-        whenever(api.processOutfit(any(), any())).thenThrow(RuntimeException("Server error"))
-        repository.processOutfit("base64ImageData")
+    fun `addNewItem throws on api error`() = runTest {
+        whenever(api.addNewItem(any(), any())).thenThrow(RuntimeException("Server error"))
+        repository.addNewItem("shirt", "base64Photo")
     }
 }

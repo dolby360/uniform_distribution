@@ -2,51 +2,12 @@ package com.uniformdist.app.data.model
 
 import com.squareup.moshi.JsonClass
 
-// --- Process Outfit ---
-
-@JsonClass(generateAdapter = true)
-data class ProcessOutfitRequest(
-    val image: String  // base64-encoded JPEG
-)
-
-@JsonClass(generateAdapter = true)
-data class ItemMatchResult(
-    val matched: Boolean,
-    val item_id: String? = null,
-    val similarity: Double? = null,
-    val image_url: String? = null,
-    val cropped_url: String? = null,
-    val embedding: List<Double>? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class ProcessOutfitResponse(
-    val success: Boolean,
-    val shirt: ItemMatchResult? = null,
-    val pants: ItemMatchResult? = null,
-    val original_photo_url: String? = null,
-    val error: String? = null
-)
-
-// --- Process Manual Crop ---
-
-@JsonClass(generateAdapter = true)
-data class ProcessManualCropRequest(
-    val original_image: String,
-    val shirt_image: String? = null,
-    val pants_image: String? = null
-)
-
-// --- Confirm Match ---
+// --- Confirm Match (log a wear) ---
 
 @JsonClass(generateAdapter = true)
 data class ConfirmMatchRequest(
     val item_id: String,
     val item_type: String,
-    val original_photo_url: String,
-    val similarity_score: Double? = null,
-    val embedding: List<Double>? = null,
-    val cropped_url: String? = null,
     val worn_at: String? = null
 )
 
@@ -63,16 +24,14 @@ data class ConfirmMatchResponse(
 @JsonClass(generateAdapter = true)
 data class AddNewItemRequest(
     val item_type: String,
-    val cropped_image_url: String,
-    val embedding: List<Double>,
-    val original_photo_url: String,
-    val log_wear: Boolean
+    val image: String  // base64-encoded JPEG
 )
 
 @JsonClass(generateAdapter = true)
 data class AddNewItemResponse(
     val success: Boolean,
-    val item_id: String
+    val item_id: String? = null,
+    val error: String? = null
 )
 
 // --- Statistics ---

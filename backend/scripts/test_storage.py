@@ -23,10 +23,6 @@ def test_storage():
 
     print("Testing Cloud Storage operations...")
 
-    # Test: Upload original photo
-    original_url = client.upload_original_photo(test_data, user_id='test')
-    print(f"Uploaded original photo: {original_url}")
-
     # Test: Upload cropped item
     cropped_url = client.upload_cropped_item(test_data, 'shirt', 'test123')
     print(f"Uploaded cropped item: {cropped_url}")
@@ -45,10 +41,9 @@ def test_storage():
     items = client.list_items('shirt')
     print(f"Listed {len(items)} shirt items")
 
-    # Test: Delete images
-    client.delete_image(original_url)
+    # Test: Delete image
     client.delete_image(cropped_url)
-    print("Cleaned up test images")
+    print("Cleaned up test image")
 
     print("\nAll Cloud Storage tests passed!")
 

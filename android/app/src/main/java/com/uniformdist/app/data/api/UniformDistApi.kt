@@ -9,18 +9,7 @@ import retrofit2.http.Url
 
 interface UniformDistApi {
 
-    @POST
-    suspend fun processOutfit(
-        @Url url: String = ApiConfig.PROCESS_OUTFIT_URL,
-        @Body request: ProcessOutfitRequest
-    ): ProcessOutfitResponse
-
-    @POST
-    suspend fun processManualCrop(
-        @Url url: String = ApiConfig.PROCESS_MANUAL_CROP_URL,
-        @Body request: ProcessManualCropRequest
-    ): ProcessOutfitResponse
-
+    /** Logs a wear (the endpoint name dates from the removed photo matching). */
     @POST
     suspend fun confirmMatch(
         @Url url: String = ApiConfig.CONFIRM_MATCH_URL,
