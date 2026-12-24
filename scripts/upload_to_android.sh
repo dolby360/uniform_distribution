@@ -4,7 +4,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 ANDROID_DIR="$PROJECT_ROOT/android"
-ADB="$HOME/Android/Sdk/platform-tools/adb.exe"
+source "$SCRIPT_DIR/android_env.sh"
 PACKAGE="com.uniformdist.app"
 ACTIVITY="$PACKAGE/.MainActivity"
 ONEPLUS_SERIAL="b7994932"
