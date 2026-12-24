@@ -89,4 +89,4 @@ so do these close together:
 
 ## Related commit hash(es)
 
-- Not committed yet
+- `b9dc5fe` — Remove outfit matching; add new clothes one photo at a time
